@@ -13,7 +13,10 @@ A modern cross-platform build tool written in Rust, similar to Make.
 ## Installation
 
 ```bash
-# Build from source
+# Install via cargo
+cargo install ruake
+
+# Or build from source
 cargo build --release
 
 # The executable is located at target/release/ruake.exe
