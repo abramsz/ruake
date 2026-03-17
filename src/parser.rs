@@ -81,7 +81,7 @@ actions: []
     fn test_parser_default_uses_new() {
         let parser1 = RuakeFileParser::new();
         let parser2 = RuakeFileParser::default();
-        
+
         // Both should have empty tasks
         assert_eq!(parser1.tasks.len(), parser2.tasks.len());
     }

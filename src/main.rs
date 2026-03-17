@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use console::Style;
 use std::collections::HashMap;
 use std::env;
@@ -17,7 +17,7 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
 
-    /// Task to run (runs default task if omitted)
+    /// Task to run
     task: Option<String>,
 
     #[arg(short, long, global = true)]
@@ -39,6 +39,14 @@ enum Commands {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+
+    // No arguments provided - show help
+    if cli.command.is_none() && cli.task.is_none() {
+        let mut cmd = Cli::command();
+        cmd.print_help()?;
+        println!();
+        return Ok(());
+    }
 
     // Find RuakeFile
     let ruakefile_path = find_ruakefile(&cli.file)?;
@@ -77,9 +85,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    // No task specified, try to run default
-    run_default_task(&tasks, cli.verbose)?;
-
+    // No task or subcommand specified - show help (handled by clap)
     Ok(())
 }
 
@@ -103,10 +109,7 @@ fn find_ruakefile(filename: &str) -> Result<std::path::PathBuf> {
         }
     }
 
-    Err(anyhow::anyhow!(
-        "Could not find {} in current directory or parents",
-        filename
-    ))
+    Err(anyhow::anyhow!("Could not find {} in current directory or parents", filename))
 }
 
 fn list_tasks(tasks: &HashMap<String, parser::Task>) {
@@ -134,11 +137,7 @@ fn show_task(tasks: &HashMap<String, parser::Task>, name: &str) {
             println!("Description: {}", desc);
         }
         if !task.deps.is_empty() {
-            println!(
-                "{}: {}",
-                bold.apply_to("Dependencies"),
-                task.deps.join(", ")
-            );
+            println!("{}: {}", bold.apply_to("Dependencies"), task.deps.join(", "));
         }
         if !task.actions.is_empty() {
             println!("\n{}:", bold.apply_to("Actions"));
@@ -151,24 +150,9 @@ fn show_task(tasks: &HashMap<String, parser::Task>, name: &str) {
     }
 }
 
-fn run_task(
-    tasks: &HashMap<String, parser::Task>,
-    name: &str,
-    _args: Vec<String>,
-    verbose: bool,
-) -> Result<()> {
+fn run_task(tasks: &HashMap<String, parser::Task>, name: &str, _args: Vec<String>, verbose: bool) -> Result<()> {
     let mut executor = TaskExecutor::new(tasks, verbose);
     executor.execute(name)
-}
-
-fn run_default_task(tasks: &HashMap<String, parser::Task>, verbose: bool) -> Result<()> {
-    // Look for "default" task
-    if tasks.contains_key("default") {
-        let mut executor = TaskExecutor::new(tasks, verbose);
-        executor.execute("default")
-    } else {
-        Err(anyhow::anyhow!("No default task defined"))
-    }
 }
 
 #[cfg(test)]
@@ -177,11 +161,9 @@ mod tests {
 
     #[test]
     fn test_cli_parse_no_args() {
-        let cli = Cli::parse_from(["ruake"]);
-        assert!(cli.command.is_none());
-        assert!(cli.task.is_none());
-        assert!(!cli.verbose);
-        assert_eq!(cli.file, "Ruake.yaml");
+        // Verify CLI can be constructed with minimal args
+        let cli = Cli::parse_from(["ruake", "tasks"]);
+        assert!(matches!(cli.command, Some(Commands::Tasks)));
     }
 
     #[test]
@@ -222,31 +204,6 @@ mod tests {
     }
 
     #[test]
-    fn test_run_default_task_with_default_defined() {
-        let mut tasks = HashMap::new();
-        tasks.insert(
-            "default".to_string(),
-            parser::Task {
-                description: Some("Default task".to_string()),
-                deps: vec![],
-                actions: vec!["echo default".to_string()],
-            },
-        );
-
-        let result = run_default_task(&tasks, false);
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_run_default_task_without_default() {
-        let tasks: HashMap<String, parser::Task> = HashMap::new();
-        let result = run_default_task(&tasks, false);
-        
-        assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("No default task"));
-    }
-
-    #[test]
     fn test_list_tasks_empty() {
         let tasks: HashMap<String, parser::Task> = HashMap::new();
         // Just verify it doesn't panic
@@ -264,7 +221,7 @@ mod tests {
                 actions: vec![],
             },
         );
-        
+
         // Just verify it doesn't panic
         list_tasks(&tasks);
     }

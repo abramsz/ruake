@@ -19,7 +19,8 @@ fn test_parse_yaml_root_format() {
 
 #[test]
 fn test_parse_with_deps() {
-    let yaml_content = "tasks:\n  build:\n    deps:\n      - clean\n    actions:\n      - cargo build\n  clean:\n    actions:\n      - cargo clean\n";
+    let yaml_content =
+        "tasks:\n  build:\n    deps:\n      - clean\n    actions:\n      - cargo build\n  clean:\n    actions:\n      - cargo clean\n";
     let mut file = NamedTempFile::new().unwrap();
     file.write_all(yaml_content.as_bytes()).unwrap();
 

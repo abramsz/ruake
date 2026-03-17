@@ -2,7 +2,7 @@ tasks:
   default:
     comment: Default task - show help
     actions:
-      - echo "Ruake - A modern cross-platform build tool"
+      - echo "Ruake - A modern cross-platform build tool1"
 
   build:
     comment: Build release binary
@@ -39,7 +39,6 @@ tasks:
     comment: Clean build artifacts
     actions:
       - cargo clean
-      - rm -f ruake.exe
 
   run:
     comment: Run ruake

@@ -3,6 +3,7 @@ use anyhow::{Context, Result};
 use console::Style;
 use std::collections::{HashMap, HashSet};
 use std::process::{Command, Stdio};
+use std::time::Instant;
 
 /// Built-in cross-platform commands
 pub mod builtin {
@@ -139,6 +140,7 @@ impl<'a> TaskExecutor<'a> {
 
         for (idx, action) in task.actions.iter().enumerate() {
             let action_num = idx + 1;
+            let start = Instant::now();
 
             println!(
                 "[{}] {}",
@@ -153,6 +155,8 @@ impl<'a> TaskExecutor<'a> {
             // Try to execute as built-in command first
             if let Some(result) = self.try_builtin(action) {
                 result.with_context(|| format!("Built-in command failed: {}", action))?;
+                let duration = start.elapsed();
+                println!("  {} {:.3}s", yellow.apply_to("⏱"), duration.as_secs_f64());
                 continue;
             }
 
@@ -176,6 +180,8 @@ impl<'a> TaskExecutor<'a> {
                     if !status.success() {
                         return Err(anyhow::anyhow!("Task '{}' failed with exit code: {:?}", task_name, status.code()));
                     }
+                    let duration = start.elapsed();
+                    println!("  {}  {:.3}s", yellow.apply_to("⏱"), duration.as_secs_f64());
                 }
                 Err(e) => {
                     return Err(anyhow::anyhow!("Failed to execute action '{}': {}", action, e));
@@ -344,7 +350,7 @@ mod tests {
     fn test_try_builtin_echo() {
         let tasks: HashMap<String, Task> = HashMap::new();
         let executor = TaskExecutor::new(&tasks, false);
-        
+
         // Should return Some(Ok(())) for echo command
         let result = executor.try_builtin("echo Hello");
         assert!(result.is_some());
@@ -355,7 +361,7 @@ mod tests {
     fn test_try_builtin_nonexistent_returns_none() {
         let tasks: HashMap<String, Task> = HashMap::new();
         let executor = TaskExecutor::new(&tasks, false);
-        
+
         // Should return None for unknown command
         let result = executor.try_builtin("unknown_command xyz");
         assert!(result.is_none());

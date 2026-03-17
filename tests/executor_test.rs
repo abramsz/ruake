@@ -5,7 +5,7 @@ use ruake::parser::Task;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use tempfile::{NamedTempFile, tempdir};
+use tempfile::{tempdir, NamedTempFile};
 
 #[test]
 fn test_executor_execute_nonexistent_task() {
@@ -56,7 +56,7 @@ fn test_executor_execute_with_builtin_echo() {
 #[test]
 fn test_executor_execute_with_deps() {
     let mut tasks = HashMap::new();
-    
+
     // Task with dependency
     tasks.insert(
         "build".to_string(),
@@ -66,7 +66,7 @@ fn test_executor_execute_with_deps() {
             actions: vec!["echo Building...".to_string()],
         },
     );
-    
+
     // Dependency task
     tasks.insert(
         "prepare".to_string(),
@@ -139,8 +139,8 @@ fn test_executor_execute_cp_mv_rm() {
 
     assert!(result.is_ok());
     assert!(!source_file.exists()); // Should be removed
-    assert!(!dest_file.exists());   // Should be moved
-    assert!(moved_file.exists());   // Final location
+    assert!(!dest_file.exists()); // Should be moved
+    assert!(moved_file.exists()); // Final location
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn test_executor_execute_echo_redirect() {
 
     assert!(result.is_ok());
     assert!(output_file.exists());
-    
+
     let content = fs::read_to_string(&output_file).unwrap();
     assert_eq!(content, "Hello File");
 }
