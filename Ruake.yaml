@@ -1,72 +1,51 @@
-# Example Ruake.yaml
-# A modern cross-platform build tool
-
 tasks:
   default:
+    comment: Default task - show help
     actions:
-      - echo "Running default task..."
-
-  hello:
-    actions:
-      - echo "Hello, World!"
-
-  demo:
-    comment: Demo of built-in commands
-    actions:
-      - mkdir -p demo_dir/subdir
-      - touch demo_dir/test.txt
-      - cp demo_dir/test.txt demo_dir/test_copy.txt
-      - mv demo_dir/test_copy.txt demo_dir/moved.txt
-      - rm demo_dir/test.txt
-      - echo "Demo complete!" > demo_dir/moved.txt
-
-  demo_clean:
-    comment: Clean up demo directory
-    deps: [demo]
-    actions:
-      - rm demo_dir
-      - echo "Cleanup done!"
-
-  check:
-    comment: Check project for errors
-    actions:
-      - pwd
-      - exists Ruake.yaml
-      - ls .
-
-  test_cat:
-    comment: Test cat command
-    actions:
-      - echo "Hello from cat" > test.txt
-      - cat test.txt
-      - rm test.txt
-
-  test_ls:
-    comment: Test ls command
-    actions:
-      - ls .
+      - echo "Ruake - A modern cross-platform build tool1"
 
   build:
-    comment: Build the project
+    comment: Build release binary
     actions:
-      - echo "Building project..."
-      - echo "Build complete!"
+      - cargo build --release
+      - cp target/release/ruake.exe ruake.exe
+
+  dev:
+    comment: Build debug binary
+    actions:
+      - cargo build
 
   test:
     comment: Run tests
-    deps: [build]
     actions:
-      - echo "Running tests..."
-      - echo "All tests passed!"
+      - cargo test
+
+  clippy:
+    comment: Run clippy lints
+    actions:
+      - cargo clippy
+
+  fmt:
+    comment: Format code
+    actions:
+      - cargo fmt
+
+  check:
+    comment: Check code for errors
+    actions:
+      - cargo check
 
   clean:
     comment: Clean build artifacts
     actions:
-      - echo "Cleaning..."
-      - echo "Clean complete!"
+      - cargo clean
 
-  all:
-    comment: Run all tasks
-    deps: [clean, build, test]
+  run:
+    comment: Run ruake
     actions:
-      - echo "All tasks completed!"
+      - cargo run
+
+  tasks:
+    comment: List all tasks
+    actions:
+      - cargo run -- tasks

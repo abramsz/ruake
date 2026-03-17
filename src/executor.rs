@@ -3,9 +3,10 @@ use anyhow::{Context, Result};
 use console::Style;
 use std::collections::{HashMap, HashSet};
 use std::process::{Command, Stdio};
+use std::time::Instant;
 
 /// Built-in cross-platform commands
-mod builtin {
+pub mod builtin {
     use std::fs;
     use std::path::Path;
 
@@ -106,7 +107,8 @@ impl<'a> TaskExecutor<'a> {
 
     fn execute_task(&mut self, task_name: &str) -> Result<()> {
         // Check if task exists
-        let task = self.tasks
+        let task = self
+            .tasks
             .get(task_name)
             .with_context(|| format!("Task '{}' not found", task_name))?;
 
@@ -135,13 +137,17 @@ impl<'a> TaskExecutor<'a> {
         let bold = Style::new().bold();
         let green = Style::new().green();
         let yellow = Style::new().yellow();
-        
+
         for (idx, action) in task.actions.iter().enumerate() {
             let action_num = idx + 1;
-            
-            println!("[{}] {}", bold.apply_to(&format!("{}/{}", action_num, task.actions.len())), 
-                     green.apply_to(task_name));
-            
+            let start = Instant::now();
+
+            println!(
+                "[{}] {}",
+                bold.apply_to(&format!("{}/{}", action_num, task.actions.len())),
+                green.apply_to(task_name)
+            );
+
             if self.verbose {
                 println!("  {} {}", yellow.apply_to("$"), action);
             }
@@ -149,6 +155,8 @@ impl<'a> TaskExecutor<'a> {
             // Try to execute as built-in command first
             if let Some(result) = self.try_builtin(action) {
                 result.with_context(|| format!("Built-in command failed: {}", action))?;
+                let duration = start.elapsed();
+                println!("  {} {:.3}s", yellow.apply_to("⏱"), duration.as_secs_f64());
                 continue;
             }
 
@@ -170,19 +178,13 @@ impl<'a> TaskExecutor<'a> {
             match result {
                 Ok(status) => {
                     if !status.success() {
-                        return Err(anyhow::anyhow!(
-                            "Task '{}' failed with exit code: {:?}",
-                            task_name,
-                            status.code()
-                        ));
+                        return Err(anyhow::anyhow!("Task '{}' failed with exit code: {:?}", task_name, status.code()));
                     }
+                    let duration = start.elapsed();
+                    println!("  {}  {:.3}s", yellow.apply_to("⏱"), duration.as_secs_f64());
                 }
                 Err(e) => {
-                    return Err(anyhow::anyhow!(
-                        "Failed to execute action '{}': {}",
-                        action,
-                        e
-                    ));
+                    return Err(anyhow::anyhow!("Failed to execute action '{}': {}", action, e));
                 }
             }
         }
@@ -193,7 +195,7 @@ impl<'a> TaskExecutor<'a> {
     /// Try to execute a built-in command
     fn try_builtin(&self, action: &str) -> Option<Result<()>> {
         let action = action.trim();
-        
+
         // cp source dest
         if let Some(args) = action.strip_prefix("cp ") {
             let args: Vec<&str> = args.split_whitespace().collect();
@@ -267,7 +269,7 @@ impl<'a> TaskExecutor<'a> {
                 }
                 return Some(std::fs::write(file, text).map_err(|e| anyhow::anyhow!(e)));
             }
-            
+
             // No redirection, just print
             let text = args.trim_matches('"').trim_matches('\'');
             println!("{}", text);
@@ -295,9 +297,13 @@ impl<'a> TaskExecutor<'a> {
             if self.verbose {
                 println!("  [builtin] cat {}", path);
             }
-            return Some(builtin::cat(path).map(|content| {
-                print!("{}", content);
-            }).map_err(|e| anyhow::anyhow!(e)));
+            return Some(
+                builtin::cat(path)
+                    .map(|content| {
+                        print!("{}", content);
+                    })
+                    .map_err(|e| anyhow::anyhow!(e)),
+            );
         }
 
         // ls - list directory contents
@@ -305,11 +311,15 @@ impl<'a> TaskExecutor<'a> {
             if self.verbose {
                 println!("  [builtin] ls {}", path);
             }
-            return Some(builtin::ls(path).map(|entries| {
-                for entry in entries {
-                    println!("{}", entry);
-                }
-            }).map_err(|e| anyhow::anyhow!(e)));
+            return Some(
+                builtin::ls(path)
+                    .map(|entries| {
+                        for entry in entries {
+                            println!("{}", entry);
+                        }
+                    })
+                    .map_err(|e| anyhow::anyhow!(e)),
+            );
         }
 
         // exists - check if path exists
@@ -323,5 +333,37 @@ impl<'a> TaskExecutor<'a> {
         }
 
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_builtin_exists_directly() {
+        assert!(builtin::exists("Cargo.toml"));
+        assert!(!builtin::exists("nonexistent_xyz.txt"));
+    }
+
+    #[test]
+    fn test_try_builtin_echo() {
+        let tasks: HashMap<String, Task> = HashMap::new();
+        let executor = TaskExecutor::new(&tasks, false);
+
+        // Should return Some(Ok(())) for echo command
+        let result = executor.try_builtin("echo Hello");
+        assert!(result.is_some());
+        assert!(result.unwrap().is_ok());
+    }
+
+    #[test]
+    fn test_try_builtin_nonexistent_returns_none() {
+        let tasks: HashMap<String, Task> = HashMap::new();
+        let executor = TaskExecutor::new(&tasks, false);
+
+        // Should return None for unknown command
+        let result = executor.try_builtin("unknown_command xyz");
+        assert!(result.is_none());
     }
 }
