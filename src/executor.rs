@@ -162,8 +162,10 @@ impl<'a> TaskExecutor<'a> {
 
             // Execute as shell command
             let result = if cfg!(target_os = "windows") {
-                Command::new("cmd")
-                    .args(["/C", action])
+                // Use PowerShell on Windows for better argument parsing
+                // -NoProfile: Don't load user profile for cleaner output
+                Command::new("powershell")
+                    .args(["-NoProfile", "-Command", action])
                     .stdout(Stdio::inherit())
                     .stderr(Stdio::inherit())
                     .status()

@@ -40,6 +40,12 @@ enum Commands {
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
+    // Handle version command first (no RuakeFile needed)
+    if matches!(&cli.command, Some(Commands::Version)) {
+        println!("ruake v{}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
     // No arguments provided - show help
     if cli.command.is_none() && cli.task.is_none() {
         let mut cmd = Cli::command();
@@ -48,7 +54,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    // Find RuakeFile
+    // Find RuakeFile for other commands
     let ruakefile_path = find_ruakefile(&cli.file)?;
 
     if cli.verbose {
@@ -61,7 +67,7 @@ fn main() -> Result<()> {
         .parse_file(&ruakefile_path)
         .with_context(|| format!("Failed to parse {}", ruakefile_path.display()))?;
 
-    // Handle subcommands first
+    // Handle subcommands
     if let Some(cmd) = cli.command {
         match cmd {
             Commands::Tasks => {
@@ -85,7 +91,6 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    // No task or subcommand specified - show help (handled by clap)
     Ok(())
 }
 

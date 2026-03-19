@@ -1,6 +1,6 @@
 [package]
 name = "ruake"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "A modern cross-platform build tool similar to Make"
 authors = ["abramsz@163.com"]
